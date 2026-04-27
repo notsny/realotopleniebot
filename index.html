@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Smart Heat Control</title>
+  <meta name="theme-color" content="#1B1147" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero-card">
+      <div class="hero-copy">
+        <div class="badge">TELEGRAM MINI APP</div>
+        <h1>Умное отопление</h1>
+        <p class="subtitle">
+          Универсальная панель управления через Home Assistant для термоголовок, термостатов и климатических сущностей.
+        </p>
+      </div>
+      <div class="hero-art">
+        <div class="orb orb-a"></div>
+        <div class="orb orb-b"></div>
+        <div class="orb orb-c"></div>
+      </div>
+    </header>
+
+    <section id="setup-screen" class="screen-card">
+      <div class="section-head">
+        <div>
+          <div class="kicker">Настройка Home Assistant</div>
+          <h2>Подключение системы</h2>
+        </div>
+        <div class="chip chip-blue">Первичная настройка</div>
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <label class="field-label" for="haUrl">URL Home Assistant</label>
+          <input id="haUrl" class="neon-input" type="text" placeholder="https://home-assistant.example:8123" />
+        </div>
+        <div>
+          <label class="field-label" for="haToken">Long-Lived Access Token</label>
+          <input id="haToken" class="neon-input" type="password" placeholder="Вставь токен Home Assistant" />
+        </div>
+      </div>
+
+      <div class="button-row">
+        <button id="testConnectionBtn" class="btn btn-secondary">Проверить связь</button>
+        <button id="saveConnectionBtn" class="btn btn-primary">Сохранить и открыть панель</button>
+      </div>
+
+      <div id="setupError" class="error-box hidden"></div>
+
+      <div class="tip-card">
+        <div class="tip-title">Как это подключается</div>
+        <div class="tip-text">
+          Подключи термоголовку к Zigbee через ZHA или Zigbee2MQTT в Home Assistant. После этого укажи адрес Home Assistant, токен и climate entity для каждой комнаты.
+        </div>
+      </div>
+
+      <hr class="separator" />
+
+      <div class="section-head">
+        <div>
+          <div class="kicker">Комнаты</div>
+          <h2>Добавление зон отопления</h2>
+        </div>
+      </div>
+
+      <div class="room-form">
+        <input id="roomName" class="neon-input small-input" type="text" placeholder="Название комнаты" />
+        <input id="roomClimateEntity" class="neon-input small-input" type="text" placeholder="climate.living_room" />
+        <input id="roomHumidityEntity" class="neon-input small-input" type="text" placeholder="sensor.living_room_humidity (необязательно)" />
+        <input id="roomBatteryEntity" class="neon-input small-input" type="text" placeholder="sensor.living_room_battery (необязательно)" />
+        <input id="roomSignalEntity" class="neon-input small-input" type="text" placeholder="sensor.living_room_linkquality (необязательно)" />
+        <input id="roomValveEntity" class="neon-input small-input" type="text" placeholder="sensor.living_room_valve_position (необязательно)" />
+        <button id="addRoomBtn" class="btn btn-primary btn-full">Добавить комнату</button>
+      </div>
+
+      <div id="roomError" class="error-box hidden"></div>
+      <div id="setupRoomList" class="room-list"></div>
+    </section>
+
+    <section id="dashboard-screen" class="hidden">
+      <div class="grid-top">
+        <div class="panel panel-main">
+          <div class="section-head">
+            <div>
+              <div class="kicker">Панель управления</div>
+              <h2 id="roomTitle">Комната не выбрана</h2>
+            </div>
+            <div class="chip chip-green" id="statusChip">Связь активна</div>
+          </div>
+
+          <div id="emptyRoomState" class="empty-state hidden">
+            Добавь хотя бы одну комнату в настройках и выбери её в списке.
+          </div>
+
+          <div id="mainRoomPanel">
+            <div class="temp-cluster">
+              <div class="temp-box current">
+                <span class="temp-box-label">Текущая</span>
+                <span id="currentTemp" class="temp-box-value">--.-°C</span>
+              </div>
+              <div class="temp-box target">
+                <span class="temp-box-label">Целевая</span>
+                <span id="targetTemp" class="temp-box-value">--.-°C</span>
+              </div>
+            </div>
+
+            <div class="stat-grid">
+              <div class="stat-card stat-pink">
+                <span class="stat-name">Режим</span>
+                <span id="modeValue" class="stat-value stat-text">—</span>
+              </div>
+              <div class="stat-card stat-blue">
+                <span class="stat-name">Влажность</span>
+                <span id="humidityValue" class="stat-value">—</span>
+              </div>
+              <div class="stat-card stat-violet">
+                <span class="stat-name">Батарея</span>
+                <span id="batteryValue" class="stat-value">—</span>
+              </div>
+              <div class="stat-card stat-orange">
+                <span class="stat-name">Zigbee / Valve</span>
+                <span id="miscValue" class="stat-value">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel panel-rooms">
+          <div class="section-head">
+            <div>
+              <div class="kicker">Комнаты</div>
+              <h2>Управление зонами</h2>
+            </div>
+            <div class="actions-inline">
+              <button id="refreshBtn" class="mini-btn">Обновить</button>
+              <button id="backToSetupBtn" class="mini-btn">Настройки</button>
+            </div>
+          </div>
+          <div id="roomList" class="room-list"></div>
+        </div>
+      </div>
+
+      <div class="grid-middle">
+        <div class="panel">
+          <div class="section-head">
+            <div>
+              <div class="kicker">Температура</div>
+              <h2>Управление</h2>
+            </div>
+          </div>
+
+          <div class="temp-control">
+            <button class="circle-btn" data-temp-action="-0.5">−</button>
+            <div class="preset-grid">
+              <button class="preset-btn" data-preset="18">18°C</button>
+              <button class="preset-btn" data-preset="20">20°C</button>
+              <button class="preset-btn" data-preset="21">21°C</button>
+              <button class="preset-btn" data-preset="22">22°C</button>
+              <button class="preset-btn" data-preset="24">24°C</button>
+              <button class="preset-btn" data-preset="26">26°C</button>
+            </div>
+            <button class="circle-btn" data-temp-action="+0.5">+</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="section-head">
+            <div>
+              <div class="kicker">Режим</div>
+              <h2>HVAC mode</h2>
+            </div>
+          </div>
+          <div id="modeGrid" class="mode-grid">
+            <button class="mode-btn" data-mode="heat">heat</button>
+            <button class="mode-btn" data-mode="auto">auto</button>
+            <button class="mode-btn" data-mode="cool">cool</button>
+            <button class="mode-btn" data-mode="off">off</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="section-head">
+            <div>
+              <div class="kicker">Сценарии</div>
+              <h2>Быстрые уставки</h2>
+            </div>
+          </div>
+
+          <div class="schedule-grid">
+            <button class="schedule-btn sunrise" data-schedule="morning">Утро 22°C</button>
+            <button class="schedule-btn day" data-schedule="day">День 20°C</button>
+            <button class="schedule-btn night" data-schedule="night">Ночь 18°C</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-bottom">
+        <div class="panel">
+          <div class="section-head">
+            <div>
+              <div class="kicker">Home Assistant</div>
+              <h2>Параметры связи</h2>
+            </div>
+          </div>
+          <div id="haUrlBox" class="link-box">—</div>
+          <p class="muted small">Токен и настройки комнат сохраняются локально в браузере.</p>
+        </div>
+
+        <div class="panel">
+          <div class="section-head">
+            <div>
+              <div class="kicker">Журнал</div>
+              <h2>История действий</h2>
+            </div>
+          </div>
+          <div id="logList" class="log-list"></div>
+        </div>
+      </div>
+
+      <div class="bottom-actions">
+        <button id="sendToChatBtn" class="btn btn-primary">Отправить параметры в чат</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
